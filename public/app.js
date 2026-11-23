@@ -560,12 +560,15 @@ async function refrescar() {
 async function login(errorInicial = '') {
   const [usuarios, config] = await Promise.all([api('/api/usuarios'), api('/api/config')]);
   document.body.className = 'acceso'; // después del await: el arranque sin sesión limpia la clase mientras tanto
-  const tipos = [['admin', 'Admin', 'escudo'], ['staff', 'Cocina', 'lista'], ['auxiliar', 'Auxiliar', 'caja'], ['proveedor', 'Proveedor', 'camion']];
+  // Link para proveedores (?proveedor): solo muestra su pestaña. Es un atajo de pantalla; el PIN y el servidor siguen decidiendo el acceso.
+  const soloProveedor = new URLSearchParams(location.search).has('proveedor');
+  const tipos = [['admin', 'Admin', 'escudo'], ['staff', 'Cocina', 'lista'], ['auxiliar', 'Auxiliar', 'caja'], ['proveedor', 'Proveedor', 'camion']]
+    .filter(([id]) => !soloProveedor || id === 'proveedor');
   let ultimo = null;
   try { ultimo = Number(localStorage.getItem('meson.usuario')); } catch {}
   const previo = usuarios.find(u => u.id === ultimo);
   app.innerHTML = `<header class="cabecera"><img src="/img/logo.png" alt="El Mesón"></header>
-    <section class="hero"><h1>Acceso</h1><p>Control que impulsa grandes sabores.</p></section>
+    <section class="hero"><h1>${soloProveedor ? 'Portal de proveedores' : 'Acceso'}</h1><p>${soloProveedor ? 'Confirma tus pedidos y avisa cuando van en camino.' : 'Control que impulsa grandes sabores.'}</p></section>
     <main class="login"><div class="pestanas" style="margin-bottom:10px" role="group" aria-label="Tipo de acceso">
       ${tipos.map(([id, n, i]) => `<button type="button" class="pestana" data-tipo="${id}">${ic(i)}${n}</button>`).join('')}</div>
     <form id="form-login">
@@ -582,8 +585,8 @@ async function login(errorInicial = '') {
     $('[name=usuario_id]').innerHTML = usuarios.filter(u => u.rol === tipo).map(u => `<option value="${u.id}">${esc(u.nombre)}</option>`).join('') || '<option value="">Aún no hay usuarios de este tipo</option>';
   };
   document.querySelectorAll('[data-tipo]').forEach(b => { b.onclick = () => elegir(b.dataset.tipo); });
-  elegir(previo?.rol || 'admin');
-  if (previo) { $('[name=usuario_id]').value = previo.id; $('[name=pin]')?.focus(); }
+  elegir(soloProveedor ? 'proveedor' : previo?.rol || 'admin');
+  if (previo && (!soloProveedor || previo.rol === 'proveedor')) { $('[name=usuario_id]').value = previo.id; $('[name=pin]')?.focus(); }
   $('#form-login').addEventListener('submit', async e => {
     e.preventDefault();
     const f = new FormData(e.target);
